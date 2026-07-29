@@ -1,0 +1,124 @@
+/* acervuz.ia — Design Tokens
+ * Concept: "Tinta & Dados" — warm-paper neutrals, ink-blue primary, ochre accent
+ * All color pairs verified for WCAG AA on primary combinations.
+ */
+
+:root {
+  /* ── Brand (primary: Tinta) ───────────────────────────────── */
+  --color-tinta:            #17233D;   /* primary — wordmark, buttons, headers */
+  --color-tinta-light:      #2A3852;   /* hover on tinta surfaces */
+  --color-tinta-dark:       #0D1629;   /* pressed / gradient end */
+
+  /* ── Brand (accent: Ocre Toga) ────────────────────────────── */
+  --color-ochre:            #B8863A;   /* accent — citations, the ".ia" mark */
+  --color-ochre-light:      #D4A24C;   /* hover on ochre */
+  --color-ochre-dark:       #8F6726;   /* pressed / deep emphasis */
+
+  /* ── Surfaces ─────────────────────────────────────────────── */
+  --color-parchment:        #F4F1EA;   /* warm-paper background (replaces Snow) */
+  --color-parchment-soft:   #FAF8F3;   /* softer paper — cards on parchment */
+  --color-surface:          #FFFFFF;   /* pure white — content cards */
+  --color-surface-muted:    #F1EEE6;   /* muted paper — hover, input bg */
+
+  /* ── Text ─────────────────────────────────────────────────── */
+  --color-text-primary:     #17233D;   /* body on light bg */
+  --color-text-secondary:   #4A5468;   /* "Pedra" — metadata */
+  --color-text-tertiary:    #8A93A3;   /* "Giz" — placeholders, timestamps */
+  --color-text-inverse:     #F4F1EA;   /* on dark/tinta bg */
+  --color-text-accent:      #8F6726;   /* inline emphasis on light bg */
+
+  /* ── Borders ──────────────────────────────────────────────── */
+  --color-border:           #E2DFD6;   /* default, warmer than cool greys */
+  --color-border-strong:    #C9C4B6;   /* emphasis, dividers */
+  --color-border-focus:     #17233D;
+
+  /* ── Semantic ─────────────────────────────────────────────── */
+  --color-success:          #2F7D5B;   /* "Carimbo" — cartorial green */
+  --color-success-bg:       #EAF3EE;
+  --color-warning:          #B8863A;   /* ochre doubles as warning */
+  --color-warning-bg:       #FAF2DF;
+  --color-error:            #B23A3A;   /* "Selo Vermelho" */
+  --color-error-bg:         #F7E7E4;
+  --color-info:             #2D5B8A;   /* ink-blue info */
+  --color-info-bg:          #E6EEF5;
+
+  /* ── Citation (load-bearing for the product) ──────────────── */
+  --color-citation:         #B8863A;
+  --color-citation-bg:      #FAF2DF;
+  --color-citation-border:  #D4A24C;
+
+  /* ── Chat bubbles ─────────────────────────────────────────── */
+  --color-user-bubble-bg:   #17233D;
+  --color-user-bubble-fg:   #F4F1EA;
+  --color-ai-bubble-bg:     #FAF8F3;
+  --color-ai-bubble-fg:     #17233D;
+
+  /* ── Typography ───────────────────────────────────────────── */
+  --font-display:           'Fraunces', 'DM Serif Display', Georgia, serif;
+  --font-sans:              'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-mono:              'JetBrains Mono', 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-xs:    0.75rem;
+  --text-sm:    0.875rem;
+  --text-base:  1rem;
+  --text-lg:    1.125rem;
+  --text-xl:    1.25rem;
+  --text-2xl:   1.5rem;
+  --text-3xl:   1.875rem;
+  --text-display: 2.75rem;
+
+  --leading-tight:  1.2;
+  --leading-snug:   1.4;
+  --leading-normal: 1.6;
+
+  --tracking-tight:  -0.02em;
+  --tracking-normal:  0;
+  --tracking-wide:    0.04em;
+
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  /* ── Spacing (4px base) ───────────────────────────────────── */
+  --space-1: 4px;   --space-2: 8px;   --space-3: 12px;
+  --space-4: 16px;  --space-5: 20px;  --space-6: 24px;
+  --space-8: 32px;  --space-10: 40px; --space-12: 48px; --space-16: 64px;
+
+  /* ── Radii ────────────────────────────────────────────────── */
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --radius-2xl:  24px;
+  --radius-full: 9999px;
+
+  /* ── Elevation (warm ink shadow, not grey) ────────────────── */
+  --shadow-sm:  0 1px 2px  rgba(23, 35, 61, 0.06);
+  --shadow-md:  0 4px 12px rgba(23, 35, 61, 0.08), 0 1px 2px rgba(23, 35, 61, 0.04);
+  --shadow-lg:  0 12px 24px rgba(23, 35, 61, 0.10), 0 4px 6px rgba(23, 35, 61, 0.05);
+  --shadow-xl:  0 24px 48px rgba(23, 35, 61, 0.14);
+
+  /* ── Gradients ────────────────────────────────────────────── */
+  --gradient-ink:   linear-gradient(135deg, #17233D 0%, #0D1629 100%);
+  --gradient-ochre: linear-gradient(135deg, #D4A24C 0%, #B8863A 100%);
+}
+
+/* Dark mode (Phase 2) — inverted, still warm */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-parchment:        #13192A;
+    --color-parchment-soft:   #1B2238;
+    --color-surface:          #1F273F;
+    --color-surface-muted:    #2A3452;
+    --color-text-primary:     #F4F1EA;
+    --color-text-secondary:   #C9C4B6;
+    --color-text-tertiary:    #8A93A3;
+    --color-border:           #2A3452;
+    --color-border-strong:    #3A4566;
+    --color-tinta:            #2A3852;
+    --color-ochre:            #D4A24C;
+    --color-ai-bubble-bg:     #1F273F;
+    --color-ai-bubble-fg:     #F4F1EA;
+  }
+}

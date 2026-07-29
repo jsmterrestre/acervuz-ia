@@ -1,0 +1,191 @@
+# ============================================
+# Acervus.ai - Docker Compose (MVP)
+# ============================================
+# Usage:
+#   cp .env.example .env  (edit as needed)
+#   docker-compose up -d
+#
+# Profiles:
+#   default    → api + web + opensearch (minimum)
+#   --profile local-llm  → adds ollama
+#   --profile bot        → adds telegram bot
+#   --profile monitoring → adds opensearch-dashboards
+# ============================================
+
+services:
+  # ── API Backend (FastAPI) ──────────────────
+  # NOTE: With local embeddings (multilingual-e5-large ~2.2GB RAM), use WORKERS=1
+  # and ensure this container has at least 4GB memory.
+  api:
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+    container_name: acervus-api
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file: .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./data/uploads:/app/data/uploads
+      - ./data/watch:/app/data/watch
+      - ./data:/app/data
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    networks:
+      - acervus-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "2.0"
+
+  # ── Web Frontend (Next.js) ────────────────
+  web:
+    build:
+      context: ./src/frontend
+      dockerfile: Dockerfile
+    container_name: acervus-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=${APP_URL:-http://localhost:8000}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - acervus-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+  # ── OpenSearch (Vector + Text Search) ─────
+  opensearch:
+    image: opensearchproject/opensearch:2.12.0
+    container_name: acervus-opensearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - plugins.security.disabled=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - bootstrap.memory_lock=true
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_ADMIN_PASSWORD:-Acervuz2026!Strong}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    ports:
+      - "${OPENSEARCH_PORT:-9200}:9200"
+    networks:
+      - acervus-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q '\"status\":\"green\\|yellow\"'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
+
+  # ── Ollama (Local LLM) ───────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: acervus-ollama
+    restart: unless-stopped
+    profiles:
+      - local-llm
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    networks:
+      - acervus-net
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+          cpus: "4.0"
+
+  # ── Telegram Bot ──────────────────────────
+  telegram-bot:
+    build:
+      context: ./src/bot
+      dockerfile: Dockerfile
+    container_name: acervus-bot
+    restart: unless-stopped
+    profiles:
+      - bot
+    env_file: .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      # Bot fala com o backend pela rede interna do compose,
+      # sobrescrevendo o APP_URL público usado pelo backend.
+      - APP_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - acervus-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+  # ── OpenSearch Dashboards (Dev/Monitoring) ─
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.12.0
+    container_name: acervus-dashboards
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    ports:
+      - "5601:5601"
+    environment:
+      - OPENSEARCH_HOSTS=["http://opensearch:9200"]
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    networks:
+      - acervus-net
+
+volumes:
+  opensearch-data:
+    driver: local
+  ollama-models:
+    driver: local
+
+networks:
+  acervus-net:
+    driver: bridge
+    # Nome fixo (independente do diretório do projeto) pra segunda instância
+    # (docker-compose.client.yml) poder se conectar como rede externa.
+    name: acervus-net

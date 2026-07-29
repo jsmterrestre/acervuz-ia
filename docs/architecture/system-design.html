@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acervus.ai — System Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #0B1F3A;
+  --navy-light: #132d52;
+  --gold: #C8A24A;
+  --gold-light: #e0c370;
+  --light: #F8FAFC;
+  --slate: #334155;
+  --border: #E2E8F0;
+  --success: #059669;
+  --warning: #D97706;
+  --error: #DC2626;
+  --blue: #3B82F6;
+  --purple: #7C3AED;
+  --cyan: #06B6D4;
+  --pink: #EC4899;
+  --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg: 0 10px 25px rgba(11,31,58,.15), 0 4px 10px rgba(11,31,58,.08);
+  --shadow-xl: 0 20px 40px rgba(11,31,58,.2);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter',system-ui,-apple-system,sans-serif; background:var(--light); color:var(--slate); overflow-x:hidden; }
+
+/* ===== HEADER ===== */
+.header {
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(11,31,58,.3);
+}
+.header-left { display:flex; align-items:center; gap:16px; }
+.logo {
+  width:42px; height:42px; background:var(--gold); border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; font-weight:800; color:var(--navy);
+  box-shadow: 0 2px 8px rgba(200,162,74,.4);
+}
+.header h1 { color:#fff; font-size:22px; font-weight:700; letter-spacing:-.3px; }
+.header h1 span { color:var(--gold); }
+.header-subtitle { color:rgba(255,255,255,.55); font-size:12px; font-weight:400; margin-top:2px; letter-spacing:.5px; text-transform:uppercase; }
+
+/* View Tabs */
+.view-tabs { display:flex; gap:4px; background:rgba(255,255,255,.08); border-radius:10px; padding:4px; }
+.view-tab {
+  padding:8px 18px; border-radius:8px; border:none; cursor:pointer;
+  font-family:inherit; font-size:13px; font-weight:500;
+  color:rgba(255,255,255,.6); background:transparent; transition:all .2s;
+}
+.view-tab:hover { color:#fff; background:rgba(255,255,255,.06); }
+.view-tab.active { color:var(--navy); background:var(--gold); font-weight:600; }
+
+/* ===== LAYOUT ===== */
+.main-container { display:flex; min-height:calc(100vh - 82px); }
+
+/* Sidebar */
+.sidebar {
+  width:260px; background:#fff; border-right:1px solid var(--border);
+  padding:24px 20px; flex-shrink:0;
+  display:flex; flex-direction:column; gap:24px;
+}
+.stats-section h3 {
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px;
+  color:var(--navy); margin-bottom:14px; opacity:.6;
+}
+.stat-card {
+  display:flex; align-items:center; gap:12px; padding:12px;
+  background:var(--light); border-radius:10px; margin-bottom:8px;
+  border:1px solid var(--border); transition:all .2s;
+}
+.stat-card:hover { border-color:var(--gold); transform:translateX(2px); }
+.stat-icon {
+  width:36px; height:36px; border-radius:8px; display:flex;
+  align-items:center; justify-content:center; font-size:16px; flex-shrink:0;
+}
+.stat-value { font-size:20px; font-weight:700; color:var(--navy); line-height:1; }
+.stat-label { font-size:11px; color:#94a3b8; margin-top:2px; }
+
+/* Legend */
+.legend-section h3 {
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px;
+  color:var(--navy); margin-bottom:14px; opacity:.6;
+}
+.legend-item {
+  display:flex; align-items:center; gap:10px; padding:6px 0; font-size:12px; color:var(--slate);
+}
+.legend-dot {
+  width:12px; height:12px; border-radius:4px; flex-shrink:0;
+}
+
+/* ===== CANVAS ===== */
+.canvas-area {
+  flex:1; padding:32px; overflow-y:auto; position:relative;
+}
+
+/* ===== VIEW CONTAINERS ===== */
+.view { display:none; }
+.view.active { display:block; }
+
+/* ===== OVERVIEW GRID ===== */
+.arch-grid {
+  display:flex; flex-direction:column; gap:24px; max-width:1200px; margin:0 auto;
+}
+.layer {
+  background:#fff; border-radius:16px; padding:24px;
+  border:1px solid var(--border); box-shadow:var(--shadow);
+  transition:all .3s;
+}
+.layer:hover { box-shadow:var(--shadow-lg); }
+.layer-header {
+  display:flex; align-items:center; gap:10px; margin-bottom:18px;
+  padding-bottom:14px; border-bottom:1px solid var(--border);
+}
+.layer-badge {
+  padding:4px 12px; border-radius:6px; font-size:11px; font-weight:700;
+  text-transform:uppercase; letter-spacing:.8px; color:#fff;
+}
+.layer-title { font-size:16px; font-weight:700; color:var(--navy); }
+.layer-desc { font-size:12px; color:#94a3b8; margin-left:auto; }
+
+.components-row {
+  display:grid; gap:14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+/* Component Card */
+.comp-card {
+  padding:18px; border-radius:12px; border:2px solid var(--border);
+  cursor:pointer; transition:all .25s; position:relative; background:#fff;
+}
+.comp-card:hover { transform:translateY(-3px); box-shadow:var(--shadow-lg); }
+.comp-card.highlighted { border-color:var(--gold) !important; box-shadow: 0 0 0 3px rgba(200,162,74,.2), var(--shadow-lg); }
+.comp-card.dimmed { opacity:.35; }
+.comp-icon { font-size:28px; margin-bottom:10px; display:block; }
+.comp-name { font-size:14px; font-weight:700; color:var(--navy); margin-bottom:4px; }
+.comp-tech { font-size:11px; color:#94a3b8; margin-bottom:8px; }
+.comp-port {
+  display:inline-block; padding:2px 8px; border-radius:4px;
+  font-size:10px; font-weight:600; background:var(--light); color:var(--slate);
+  border:1px solid var(--border);
+}
+.comp-tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+.comp-tag {
+  padding:2px 7px; border-radius:3px; font-size:9px; font-weight:600;
+  background:rgba(59,130,246,.08); color:var(--blue);
+}
+
+/* Layer Colors */
+.layer-client .layer-badge { background: var(--blue); }
+.layer-client .comp-card:hover, .layer-client .comp-card.highlighted { border-color:var(--blue); }
+.layer-api .layer-badge { background: var(--purple); }
+.layer-api .comp-card:hover, .layer-api .comp-card.highlighted { border-color:var(--purple); }
+.layer-services .layer-badge { background: var(--success); }
+.layer-services .comp-card:hover, .layer-services .comp-card.highlighted { border-color:var(--success); }
+.layer-data .layer-badge { background: var(--warning); }
+.layer-data .comp-card:hover, .layer-data .comp-card.highlighted { border-color:var(--warning); }
+.layer-ai .layer-badge { background: var(--pink); }
+.layer-ai .comp-card:hover, .layer-ai .comp-card.highlighted { border-color:var(--pink); }
+.layer-infra .layer-badge { background: var(--slate); }
+.layer-infra .comp-card:hover, .layer-infra .comp-card.highlighted { border-color:var(--slate); }
+
+/* Connection arrows between layers */
+.layer-connector {
+  display:flex; justify-content:center; padding:4px 0;
+}
+.layer-connector svg { display:block; }
+
+/* ===== DETAIL PANEL ===== */
+.detail-overlay {
+  display:none; position:fixed; top:0; left:0; right:0; bottom:0;
+  background:rgba(11,31,58,.4); backdrop-filter:blur(4px);
+  z-index:200; animation: fadeIn .2s;
+}
+.detail-overlay.active { display:flex; align-items:center; justify-content:center; }
+.detail-panel {
+  background:#fff; border-radius:20px; padding:36px; max-width:520px; width:90%;
+  box-shadow:var(--shadow-xl); animation: slideUp .3s ease-out;
+  max-height:80vh; overflow-y:auto;
+}
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+.detail-close {
+  float:right; width:32px; height:32px; border-radius:8px; border:1px solid var(--border);
+  background:#fff; cursor:pointer; font-size:16px; display:flex;
+  align-items:center; justify-content:center; transition:all .15s;
+}
+.detail-close:hover { background:var(--light); border-color:var(--slate); }
+.detail-icon { font-size:40px; margin-bottom:12px; }
+.detail-name { font-size:22px; font-weight:700; color:var(--navy); margin-bottom:4px; }
+.detail-tech-label { font-size:13px; color:#94a3b8; margin-bottom:18px; }
+.detail-section { margin-bottom:18px; }
+.detail-section h4 { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--navy); opacity:.5; margin-bottom:8px; }
+.detail-section p { font-size:13px; line-height:1.7; color:var(--slate); }
+.detail-list { list-style:none; padding:0; }
+.detail-list li { font-size:13px; padding:5px 0; color:var(--slate); display:flex; align-items:center; gap:8px; }
+.detail-list li::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--gold); flex-shrink:0; }
+.detail-meta { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.detail-meta-item { background:var(--light); padding:12px; border-radius:10px; }
+.detail-meta-item .label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:#94a3b8; }
+.detail-meta-item .value { font-size:16px; font-weight:700; color:var(--navy); margin-top:2px; }
+
+/* ===== DATA FLOW VIEW ===== */
+.flow-container { max-width:900px; margin:0 auto; }
+.flow-section { margin-bottom:40px; }
+.flow-title {
+  font-size:20px; font-weight:700; color:var(--navy); margin-bottom:6px;
+  display:flex; align-items:center; gap:10px;
+}
+.flow-subtitle { font-size:13px; color:#94a3b8; margin-bottom:20px; }
+.flow-steps { position:relative; padding-left:36px; }
+.flow-steps::before {
+  content:''; position:absolute; left:15px; top:0; bottom:0;
+  width:2px; background:linear-gradient(to bottom, var(--gold), var(--border));
+}
+.flow-step {
+  position:relative; padding:16px 20px; margin-bottom:12px;
+  background:#fff; border-radius:12px; border:1px solid var(--border);
+  box-shadow:var(--shadow); transition:all .25s;
+}
+.flow-step:hover { border-color:var(--gold); box-shadow:var(--shadow-lg); transform:translateX(4px); }
+.flow-step-num {
+  position:absolute; left:-36px; top:50%; transform:translateY(-50%);
+  width:30px; height:30px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; font-weight:700; color:#fff; z-index:1;
+}
+.flow-step-title { font-size:14px; font-weight:600; color:var(--navy); margin-bottom:4px; }
+.flow-step-desc { font-size:12px; color:#94a3b8; line-height:1.6; }
+.flow-step-component {
+  display:inline-block; margin-top:6px; padding:2px 8px; border-radius:4px;
+  font-size:10px; font-weight:600; background:var(--light); border:1px solid var(--border);
+}
+
+/* Flow colors */
+.flow-chat .flow-step-num { background:var(--blue); }
+.flow-chat .flow-steps::before { background:linear-gradient(to bottom, var(--blue), var(--border)); }
+.flow-ingestion .flow-step-num { background:var(--success); }
+.flow-ingestion .flow-steps::before { background:linear-gradient(to bottom, var(--success), var(--border)); }
+.flow-auth .flow-step-num { background:var(--purple); }
+.flow-auth .flow-steps::before { background:linear-gradient(to bottom, var(--purple), var(--border)); }
+
+/* ===== SVG CONNECTIONS (Overview) ===== */
+.connections-svg {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events:none; z-index:1;
+}
+.connection-line {
+  stroke: var(--border);
+  stroke-width: 2;
+  fill: none;
+  stroke-dasharray: 6 4;
+  opacity: .4;
+  transition: all .3s;
+}
+.connection-line.active {
+  stroke: var(--gold);
+  stroke-width: 2.5;
+  opacity: 1;
+  animation: dashFlow 1s linear infinite;
+}
+@keyframes dashFlow { to { stroke-dashoffset: -10; } }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width:900px) {
+  .sidebar { display:none; }
+  .canvas-area { padding:16px; }
+  .components-row { grid-template-columns:1fr; }
+}
+@media (max-width:600px) {
+  .header { padding:14px 16px; flex-wrap:wrap; gap:10px; }
+  .view-tabs { width:100%; justify-content:center; }
+}
+
+/* Pulse animation for live indicator */
+.pulse {
+  width:8px; height:8px; border-radius:50%; background:var(--success);
+  display:inline-block; margin-right:6px;
+  animation: pulse-anim 2s infinite;
+}
+@keyframes pulse-anim {
+  0%,100% { box-shadow:0 0 0 0 rgba(5,150,105,.4); }
+  50% { box-shadow:0 0 0 6px rgba(5,150,105,0); }
+}
+
+/* Scroll indicator */
+.canvas-area::-webkit-scrollbar { width:6px; }
+.canvas-area::-webkit-scrollbar-track { background:transparent; }
+.canvas-area::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+.canvas-area::-webkit-scrollbar-thumb:hover { background:#94a3b8; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">A</div>
+    <div>
+      <h1>Acervus<span>.ai</span></h1>
+      <div class="header-subtitle"><span class="pulse"></span>System Architecture &mdash; MVP v1.0</div>
+    </div>
+  </div>
+  <div class="view-tabs">
+    <button class="view-tab active" data-view="overview">Overview</button>
+    <button class="view-tab" data-view="dataflow">Data Flows</button>
+  </div>
+</header>
+
+<div class="main-container">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="stats-section">
+      <h3>Project Stats</h3>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(59,130,246,.1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+        </div>
+        <div><div class="stat-value">12</div><div class="stat-label">API Endpoints</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(217,119,6,.1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </div>
+        <div><div class="stat-value">8</div><div class="stat-label">Database Tables</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(124,58,237,.1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        </div>
+        <div><div class="stat-value">6</div><div class="stat-label">Docker Services</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(5,150,105,.1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        </div>
+        <div><div class="stat-value">129</div><div class="stat-label">BDD Scenarios</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(236,72,153,.1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EC4899" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <div><div class="stat-value">~5K</div><div class="stat-label">Lines of Code</div></div>
+      </div>
+    </div>
+
+    <div class="legend-section">
+      <h3>Layer Legend</h3>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Client Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>API Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--success)"></div>Core Services</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--warning)"></div>Data Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--pink)"></div>AI / ML Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--slate)"></div>Infrastructure</div>
+    </div>
+
+    <div class="legend-section">
+      <h3>Diagram Key</h3>
+      <div class="legend-item" style="font-size:11px;">
+        <svg width="28" height="12"><line x1="0" y1="6" x2="28" y2="6" stroke="var(--border)" stroke-width="2" stroke-dasharray="4 3"/></svg>
+        Data flow
+      </div>
+      <div class="legend-item" style="font-size:11px;">
+        <svg width="28" height="12"><line x1="0" y1="6" x2="28" y2="6" stroke="var(--gold)" stroke-width="2.5"/></svg>
+        Active connection
+      </div>
+    </div>
+  </aside>
+
+  <!-- CANVAS -->
+  <div class="canvas-area">
+
+    <!-- ===== OVERVIEW VIEW ===== -->
+    <div class="view active" id="view-overview">
+      <div class="arch-grid">
+
+        <!-- CLIENT LAYER -->
+        <div class="layer layer-client">
+          <div class="layer-header">
+            <div class="layer-badge" style="background:var(--blue)">Client</div>
+            <div class="layer-title">Client Layer</div>
+            <div class="layer-desc">User-facing interfaces</div>
+          </div>
+          <div class="components-row">
+            <div class="comp-card" data-id="webui" data-connections="api">
+              <span class="comp-icon">🌐</span>
+              <div class="comp-name">Web UI</div>
+              <div class="comp-tech">Next.js + React + TailwindCSS</div>
+              <span class="comp-port">:3000</span>
+              <div class="comp-tags">
+                <span class="comp-tag">Login</span>
+                <span class="comp-tag">Chat</span>
+                <span class="comp-tag">Documents</span>
+                <span class="comp-tag">Admin</span>
+              </div>
+            </div>
+            <div class="comp-card" data-id="telegram" data-connections="api">
+              <span class="comp-icon">💬</span>
+              <div class="comp-name">Telegram Bot</div>
+              <div class="comp-tech">Python + python-telegram-bot</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Quick Q&A</span>
+                <span class="comp-tag">Messaging</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ARROW DOWN -->
+        <div class="layer-connector">
+          <svg width="40" height="28" viewBox="0 0 40 28">
+            <defs><marker id="arrow1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker></defs>
+            <line x1="20" y1="2" x2="20" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow1)" stroke-dasharray="4 3"/>
+          </svg>
+        </div>
+
+        <!-- API LAYER -->
+        <div class="layer layer-api">
+          <div class="layer-header">
+            <div class="layer-badge" style="background:var(--purple)">API</div>
+            <div class="layer-title">API Layer</div>
+            <div class="layer-desc">REST + SSE Streaming</div>
+          </div>
+          <div class="components-row">
+            <div class="comp-card" data-id="api" data-connections="webui,telegram,rag,ingestion,auth,export" style="grid-column:1/-1;">
+              <span class="comp-icon">⚡</span>
+              <div class="comp-name">FastAPI Backend</div>
+              <div class="comp-tech">Python + FastAPI + JWT + SSE</div>
+              <span class="comp-port">:8000</span>
+              <div class="comp-tags">
+                <span class="comp-tag">/auth</span>
+                <span class="comp-tag">/chat</span>
+                <span class="comp-tag">/documents</span>
+                <span class="comp-tag">/search</span>
+                <span class="comp-tag">/admin</span>
+                <span class="comp-tag">/health</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-connector">
+          <svg width="40" height="28" viewBox="0 0 40 28">
+            <defs><marker id="arrow2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker></defs>
+            <line x1="20" y1="2" x2="20" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow2)" stroke-dasharray="4 3"/>
+          </svg>
+        </div>
+
+        <!-- CORE SERVICES -->
+        <div class="layer layer-services">
+          <div class="layer-header">
+            <div class="layer-badge" style="background:var(--success)">Services</div>
+            <div class="layer-title">Core Services</div>
+            <div class="layer-desc">Business logic inside the backend</div>
+          </div>
+          <div class="components-row">
+            <div class="comp-card" data-id="rag" data-connections="api,embedding,llm,opensearch">
+              <span class="comp-icon">🧠</span>
+              <div class="comp-name">RAG Engine</div>
+              <div class="comp-tech">Query Rewrite + Hybrid Search + LLM</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Rewrite</span>
+                <span class="comp-tag">Search</span>
+                <span class="comp-tag">Context</span>
+                <span class="comp-tag">Citations</span>
+              </div>
+            </div>
+            <div class="comp-card" data-id="ingestion" data-connections="api,embedding,opensearch,filesystem">
+              <span class="comp-icon">📥</span>
+              <div class="comp-name">Ingestion Pipeline</div>
+              <div class="comp-tech">PDF/DOCX/TXT/HTML + OCR</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Extract</span>
+                <span class="comp-tag">Chunk 512w</span>
+                <span class="comp-tag">Embed</span>
+                <span class="comp-tag">Index</span>
+              </div>
+            </div>
+            <div class="comp-card" data-id="auth" data-connections="api,database">
+              <span class="comp-icon">🔐</span>
+              <div class="comp-name">Auth Service</div>
+              <div class="comp-tech">JWT + RBAC + Ownership ACL</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Admin</span>
+                <span class="comp-tag">Lawyer</span>
+                <span class="comp-tag">Paralegal</span>
+              </div>
+            </div>
+            <div class="comp-card" data-id="export" data-connections="api">
+              <span class="comp-icon">📄</span>
+              <div class="comp-name">Export Service</div>
+              <div class="comp-tech">PDF/DOCX generation</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Citations</span>
+                <span class="comp-tag">PDF</span>
+                <span class="comp-tag">DOCX</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-connector">
+          <svg width="120" height="28" viewBox="0 0 120 28">
+            <defs><marker id="arrow3a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker></defs>
+            <line x1="30" y1="2" x2="30" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow3a)" stroke-dasharray="4 3"/>
+            <line x1="60" y1="2" x2="60" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow3a)" stroke-dasharray="4 3"/>
+            <line x1="90" y1="2" x2="90" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow3a)" stroke-dasharray="4 3"/>
+          </svg>
+        </div>
+
+        <!-- DATA + AI SIDE BY SIDE -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+          <!-- DATA LAYER -->
+          <div class="layer layer-data">
+            <div class="layer-header">
+              <div class="layer-badge" style="background:var(--warning)">Data</div>
+              <div class="layer-title">Data Layer</div>
+            </div>
+            <div class="components-row" style="grid-template-columns:1fr;">
+              <div class="comp-card" data-id="opensearch" data-connections="rag,ingestion">
+                <span class="comp-icon">🔍</span>
+                <div class="comp-name">OpenSearch</div>
+                <div class="comp-tech">Hybrid: BM25 + kNN vector</div>
+                <span class="comp-port">:9200</span>
+                <div class="comp-tags">
+                  <span class="comp-tag">BM25</span>
+                  <span class="comp-tag">kNN 1024d</span>
+                  <span class="comp-tag">Normalization</span>
+                </div>
+              </div>
+              <div class="comp-card" data-id="database" data-connections="auth,api">
+                <span class="comp-icon">🗃️</span>
+                <div class="comp-name">SQLite / PostgreSQL</div>
+                <div class="comp-tech">Users, Docs, Chats, Audit</div>
+                <div class="comp-tags">
+                  <span class="comp-tag">Users</span>
+                  <span class="comp-tag">Documents</span>
+                  <span class="comp-tag">Messages</span>
+                  <span class="comp-tag">AuditLog</span>
+                </div>
+              </div>
+              <div class="comp-card" data-id="filesystem" data-connections="ingestion">
+                <span class="comp-icon">📁</span>
+                <div class="comp-name">Local Filesystem</div>
+                <div class="comp-tech">Hash-organized file storage</div>
+                <div class="comp-tags">
+                  <span class="comp-tag">Uploads</span>
+                  <span class="comp-tag">Hash dirs</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI/ML LAYER -->
+          <div class="layer layer-ai">
+            <div class="layer-header">
+              <div class="layer-badge" style="background:var(--pink)">AI/ML</div>
+              <div class="layer-title">AI / ML Layer</div>
+            </div>
+            <div class="components-row" style="grid-template-columns:1fr;">
+              <div class="comp-card" data-id="embedding" data-connections="rag,ingestion">
+                <span class="comp-icon">🔢</span>
+                <div class="comp-name">Embedding Service</div>
+                <div class="comp-tech">multilingual-e5-large / OpenAI</div>
+                <div class="comp-tags">
+                  <span class="comp-tag">Local 1024d</span>
+                  <span class="comp-tag">Cloud fallback</span>
+                </div>
+              </div>
+              <div class="comp-card" data-id="llm" data-connections="rag">
+                <span class="comp-icon">🤖</span>
+                <div class="comp-name">LLM Router</div>
+                <div class="comp-tech">Ollama/llama3 or OpenAI gpt-4o-mini</div>
+                <span class="comp-port">:11434</span>
+                <div class="comp-tags">
+                  <span class="comp-tag">Local</span>
+                  <span class="comp-tag">Cloud</span>
+                  <span class="comp-tag">Streaming</span>
+                </div>
+              </div>
+              <div class="comp-card" data-id="antihallucination" data-connections="rag">
+                <span class="comp-icon">🛡️</span>
+                <div class="comp-name">Anti-Hallucination Policy</div>
+                <div class="comp-tech">Relevance threshold + Refusal rules</div>
+                <div class="comp-tags">
+                  <span class="comp-tag">Threshold</span>
+                  <span class="comp-tag">Refusal</span>
+                  <span class="comp-tag">Citations</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-connector">
+          <svg width="40" height="28" viewBox="0 0 40 28">
+            <defs><marker id="arrow4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker></defs>
+            <line x1="20" y1="2" x2="20" y2="22" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow4)" stroke-dasharray="4 3"/>
+          </svg>
+        </div>
+
+        <!-- INFRASTRUCTURE -->
+        <div class="layer layer-infra">
+          <div class="layer-header">
+            <div class="layer-badge" style="background:var(--slate)">Infra</div>
+            <div class="layer-title">Infrastructure</div>
+            <div class="layer-desc">Orchestration & deployment</div>
+          </div>
+          <div class="components-row">
+            <div class="comp-card" data-id="docker" data-connections="">
+              <span class="comp-icon">🐳</span>
+              <div class="comp-name">Docker Compose</div>
+              <div class="comp-tech">Multi-service orchestration</div>
+              <div class="comp-tags">
+                <span class="comp-tag">On-premise</span>
+                <span class="comp-tag">Profiles</span>
+              </div>
+            </div>
+            <div class="comp-card" data-id="profiles" data-connections="">
+              <span class="comp-icon">⚙️</span>
+              <div class="comp-name">Compose Profiles</div>
+              <div class="comp-tech">local-llm | bot | monitoring</div>
+              <div class="comp-tags">
+                <span class="comp-tag">Ollama</span>
+                <span class="comp-tag">Telegram</span>
+                <span class="comp-tag">Dashboards</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DATA FLOW VIEW ===== -->
+    <div class="view" id="view-dataflow">
+      <div class="flow-container">
+
+        <!-- CHAT FLOW -->
+        <div class="flow-section flow-chat">
+          <div class="flow-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            Chat Flow
+          </div>
+          <div class="flow-subtitle">User question to streaming answer with citations</div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num">1</div>
+              <div class="flow-step-title">User Sends Question</div>
+              <div class="flow-step-desc">User types a legal question in the Web UI or Telegram Bot. The request is sent to the API with the conversation context.</div>
+              <span class="flow-step-component">Web UI / Telegram</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">2</div>
+              <div class="flow-step-title">API Receives &amp; Authenticates</div>
+              <div class="flow-step-desc">FastAPI validates the JWT token, checks RBAC permissions, and routes to the RAG engine.</div>
+              <span class="flow-step-component">FastAPI :8000</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">3</div>
+              <div class="flow-step-title">Query Embedding</div>
+              <div class="flow-step-desc">The user's question is converted into a 1024-dimension vector using multilingual-e5-large (local) or OpenAI embeddings (cloud).</div>
+              <span class="flow-step-component">Embedding Service</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">4</div>
+              <div class="flow-step-title">Hybrid Search</div>
+              <div class="flow-step-desc">OpenSearch performs BM25 text matching AND kNN vector search simultaneously. Results are combined using a normalization pipeline for optimal relevance.</div>
+              <span class="flow-step-component">OpenSearch :9200</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">5</div>
+              <div class="flow-step-title">Context Assembly + Anti-Hallucination</div>
+              <div class="flow-step-desc">Top search results are filtered by relevance threshold. If no results pass, the system refuses to answer. Valid chunks are assembled with source metadata for citations.</div>
+              <span class="flow-step-component">RAG Engine + Policy</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">6</div>
+              <div class="flow-step-title">LLM Generation (Streaming)</div>
+              <div class="flow-step-desc">The assembled context + question is sent to Ollama/llama3 (local) or OpenAI gpt-4o-mini (cloud). Response streams back via SSE with [Fonte] citation markers.</div>
+              <span class="flow-step-component">LLM Router :11434</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">7</div>
+              <div class="flow-step-title">Streaming Response</div>
+              <div class="flow-step-desc">Tokens stream to the client in real-time via Server-Sent Events. Citations are formatted as clickable [Fonte] references linking to source documents.</div>
+              <span class="flow-step-component">Web UI :3000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- INGESTION FLOW -->
+        <div class="flow-section flow-ingestion">
+          <div class="flow-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="12" y2="12"/><line x1="15" y1="15" x2="12" y2="12"/></svg>
+            Ingestion Flow
+          </div>
+          <div class="flow-subtitle">Document upload to searchable knowledge base</div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num">1</div>
+              <div class="flow-step-title">File Upload</div>
+              <div class="flow-step-desc">User uploads a PDF, DOCX, TXT, or HTML document through the Web UI. File is validated for size and format.</div>
+              <span class="flow-step-component">Web UI :3000</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">2</div>
+              <div class="flow-step-title">Text Extraction</div>
+              <div class="flow-step-desc">Content is extracted from the document using format-specific parsers. If text extraction fails (e.g., scanned PDF), OCR fallback is triggered.</div>
+              <span class="flow-step-component">Ingestion Pipeline</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">3</div>
+              <div class="flow-step-title">Chunking</div>
+              <div class="flow-step-desc">Extracted text is split into 512-word overlapping chunks, preserving paragraph boundaries for coherent retrieval.</div>
+              <span class="flow-step-component">Ingestion Pipeline</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">4</div>
+              <div class="flow-step-title">Embedding Generation</div>
+              <div class="flow-step-desc">Each chunk is converted to a 1024-dimension vector using the embedding service (local or cloud).</div>
+              <span class="flow-step-component">Embedding Service</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">5</div>
+              <div class="flow-step-title">OpenSearch Indexing</div>
+              <div class="flow-step-desc">Text chunks + vectors are indexed in OpenSearch for hybrid BM25 + kNN search. Document metadata and file hash are stored.</div>
+              <span class="flow-step-component">OpenSearch :9200</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">6</div>
+              <div class="flow-step-title">Status Update</div>
+              <div class="flow-step-desc">Document status is updated in the database (processing -> ready). The original file is stored on the local filesystem organized by content hash.</div>
+              <span class="flow-step-component">SQLite + Filesystem</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AUTH FLOW -->
+        <div class="flow-section flow-auth">
+          <div class="flow-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            Auth Flow
+          </div>
+          <div class="flow-subtitle">Login to role-based access enforcement</div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num">1</div>
+              <div class="flow-step-title">Login Request</div>
+              <div class="flow-step-desc">User submits email + password through the login page. Credentials are sent to POST /auth/login.</div>
+              <span class="flow-step-component">Web UI :3000</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">2</div>
+              <div class="flow-step-title">JWT Generation</div>
+              <div class="flow-step-desc">Backend validates credentials against the database, generates a JWT token containing name, email, and role (admin/lawyer/paralegal).</div>
+              <span class="flow-step-component">Auth Service</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">3</div>
+              <div class="flow-step-title">Token Storage</div>
+              <div class="flow-step-desc">JWT is stored in both an HTTP-only cookie (for SSR) and localStorage (for client-side API calls). Token contains user identity and role.</div>
+              <span class="flow-step-component">Browser</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">4</div>
+              <div class="flow-step-title">Middleware Check</div>
+              <div class="flow-step-desc">Every subsequent API request passes through JWT middleware. Token is validated for expiry, signature, and role claims.</div>
+              <span class="flow-step-component">FastAPI Middleware</span>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num">5</div>
+              <div class="flow-step-title">RBAC Enforcement</div>
+              <div class="flow-step-desc">Route-level role checks enforce access: admins manage users, lawyers access their own documents, paralegals have read-only access. Ownership-based ACL filters document visibility.</div>
+              <span class="flow-step-component">Auth Service + RBAC</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DETAIL OVERLAY -->
+<div class="detail-overlay" id="detailOverlay">
+  <div class="detail-panel" id="detailPanel">
+    <button class="detail-close" id="detailClose">&times;</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<script>
+// ===== COMPONENT DATA =====
+const componentData = {
+  webui: {
+    icon: '🌐', name: 'Web UI', tech: 'Next.js 14 + React + TailwindCSS',
+    description: 'The main user interface for Acervus.ai. Provides login, chat with streaming responses, document management with upload/search, and admin panel for user management.',
+    features: ['Server-Side Rendering (SSR)', 'Real-time SSE streaming for chat', 'Responsive design for desktop & tablet', 'Document upload with drag & drop', 'Role-based UI (admin sees user management)'],
+    meta: { Port: '3000', Memory: '~256MB', Framework: 'Next.js 14', Styling: 'TailwindCSS' }
+  },
+  telegram: {
+    icon: '💬', name: 'Telegram Bot', tech: 'Python + python-telegram-bot',
+    description: 'Alternative interface for quick legal Q&A via Telegram messaging. Lawyers can ask questions on-the-go without opening the web interface.',
+    features: ['Quick question & answer', 'Same RAG pipeline as web', 'User authentication via Telegram ID', 'Optional Docker profile (bot)'],
+    meta: { Profile: 'bot', Memory: '~128MB', Language: 'Python', Library: 'python-telegram-bot' }
+  },
+  api: {
+    icon: '⚡', name: 'FastAPI Backend', tech: 'Python + FastAPI + Uvicorn',
+    description: 'Central REST API serving all clients. Handles authentication, chat (with SSE streaming), document management, search, admin operations, and health checks.',
+    features: ['JWT authentication with HTTP-only cookies', 'SSE streaming for real-time chat', 'CORS configured for Next.js frontend', 'Automatic OpenAPI documentation', '12 REST endpoints across 6 route groups', 'Async request handling'],
+    meta: { Port: '8000', Memory: '~512MB', Endpoints: '12', Routes: '/auth, /chat, /docs, /search, /admin, /health' }
+  },
+  rag: {
+    icon: '🧠', name: 'RAG Engine', tech: 'Retrieval-Augmented Generation Pipeline',
+    description: 'Core intelligence pipeline. Rewrites queries for better retrieval, performs hybrid search, assembles context with citations, generates LLM responses, and formats source references.',
+    features: ['Query rewriting for better retrieval', 'Hybrid search (BM25 + vector)', 'Context window management', 'Citation formatting with [Fonte] references', 'Relevance threshold filtering', 'Streaming token generation'],
+    meta: { Type: 'Internal Service', Pipeline: '5 stages', Citations: 'Mandatory', Streaming: 'SSE' }
+  },
+  ingestion: {
+    icon: '📥', name: 'Ingestion Pipeline', tech: 'Multi-format Document Processing',
+    description: 'Processes uploaded documents through extraction, chunking, embedding, and indexing. Supports PDF, DOCX, TXT, and HTML with OCR fallback for scanned documents.',
+    features: ['PDF text extraction', 'DOCX/TXT/HTML parsing', 'OCR fallback (Tesseract)', '512-word chunking with overlap', 'Batch embedding generation', 'Async processing with status updates'],
+    meta: { Formats: 'PDF/DOCX/TXT/HTML', 'Chunk Size': '512 words', OCR: 'Tesseract', Async: 'Yes' }
+  },
+  auth: {
+    icon: '🔐', name: 'Auth Service', tech: 'JWT + RBAC + Ownership ACL',
+    description: 'Handles user authentication and authorization. Issues JWT tokens with role claims, enforces role-based access control, and manages ownership-based document visibility.',
+    features: ['JWT token issuance & validation', '3 roles: admin, lawyer, paralegal', 'Ownership-based document access', 'HTTP-only cookie + localStorage', 'Password hashing with bcrypt', 'Audit logging'],
+    meta: { Roles: '3', Auth: 'JWT', Hash: 'bcrypt', Storage: 'Cookie + localStorage' }
+  },
+  export: {
+    icon: '📄', name: 'Export Service', tech: 'PDF/DOCX Generation',
+    description: 'Generates exportable documents from chat responses and search results. Includes proper citation formatting and professional layout.',
+    features: ['PDF generation with citations', 'DOCX export with formatting', 'Source reference linking', 'Professional document layout'],
+    meta: { Formats: 'PDF, DOCX', Citations: 'Included', Type: 'Internal Service', Library: 'ReportLab / python-docx' }
+  },
+  opensearch: {
+    icon: '🔍', name: 'OpenSearch', tech: 'Hybrid Search Engine',
+    description: 'Primary search infrastructure combining traditional BM25 text search with kNN vector search. Uses a normalization pipeline to combine both scores for optimal relevance ranking.',
+    features: ['BM25 full-text search', 'kNN vector search (1024 dimensions)', 'Hybrid scoring with normalization', 'Search pipeline configuration', 'Document chunk storage', 'Near real-time indexing'],
+    meta: { Port: '9200', Dimensions: '1024', Memory: '~1GB', Search: 'Hybrid BM25 + kNN' }
+  },
+  database: {
+    icon: '🗃️', name: 'SQLite / PostgreSQL', tech: 'Relational Database',
+    description: 'Stores all structured data: users, documents metadata, conversations, messages, audit logs, and permissions. SQLite for development, PostgreSQL for production.',
+    features: ['Users table with roles', 'Documents metadata & status', 'Conversations & Messages', 'AuditLog for compliance', 'Permissions & ownership', 'Migration support'],
+    meta: { Tables: '8', Dev: 'SQLite', Prod: 'PostgreSQL', ORM: 'SQLAlchemy' }
+  },
+  filesystem: {
+    icon: '📁', name: 'Local Filesystem', tech: 'Hash-organized Storage',
+    description: 'Stores original uploaded document files organized by content hash. Ensures deduplication and provides fast access for re-processing or download.',
+    features: ['Content-hash organization', 'Automatic deduplication', 'Fast file retrieval', 'Volume-mounted in Docker'],
+    meta: { Organization: 'By hash', Dedup: 'Yes', Mount: 'Docker volume', Type: 'Local disk' }
+  },
+  embedding: {
+    icon: '🔢', name: 'Embedding Service', tech: 'multilingual-e5-large / OpenAI',
+    description: 'Converts text into dense vector representations for semantic search. Supports local model (multilingual-e5-large, 1024 dims) or cloud fallback (OpenAI text-embedding-3-small).',
+    features: ['Local: multilingual-e5-large', 'Cloud: OpenAI text-embedding-3-small', '1024-dimension vectors', 'Batch processing support', 'Multilingual support (PT-BR)'],
+    meta: { Dimensions: '1024', Local: 'e5-large', Cloud: 'OpenAI', Memory: '~2GB (local)' }
+  },
+  llm: {
+    icon: '🤖', name: 'LLM Router', tech: 'Ollama + OpenAI routing',
+    description: 'Routes LLM requests to either local Ollama (llama3) or cloud OpenAI (gpt-4o-mini). Supports streaming responses and automatic fallback between providers.',
+    features: ['Local: Ollama with llama3', 'Cloud: OpenAI gpt-4o-mini', 'Streaming token generation', 'Automatic provider routing', 'Context window management'],
+    meta: { Port: '11434 (Ollama)', Local: 'llama3', Cloud: 'gpt-4o-mini', Memory: '~4GB (local)' }
+  },
+  antihallucination: {
+    icon: '🛡️', name: 'Anti-Hallucination Policy', tech: 'Relevance Guard + Citation Rules',
+    description: 'Safety layer ensuring the LLM only answers based on retrieved documents. Applies relevance thresholds, refusal rules when no good sources exist, and mandates citations in every response.',
+    features: ['Relevance score threshold', 'Refusal when no sources match', 'Mandatory [Fonte] citations', 'Source traceability', 'Configurable sensitivity'],
+    meta: { Type: 'Policy Layer', Citations: 'Mandatory', Refusal: 'Enabled', Config: 'Threshold-based' }
+  },
+  docker: {
+    icon: '🐳', name: 'Docker Compose', tech: 'Container Orchestration',
+    description: 'All services are containerized and orchestrated via Docker Compose. Designed for on-premise deployment at law firms with no cloud dependency required.',
+    features: ['Single docker-compose.yml', 'On-premise deployment', 'Volume persistence', 'Network isolation', 'Health checks'],
+    meta: { Services: '6', Deploy: 'On-premise', Config: 'docker-compose.yml', Volumes: 'Persistent' }
+  },
+  profiles: {
+    icon: '⚙️', name: 'Compose Profiles', tech: 'Service Configuration Profiles',
+    description: 'Docker Compose profiles for optional services. Enable local LLM (Ollama), Telegram bot, or monitoring dashboards as needed per deployment.',
+    features: ['local-llm: Ollama service', 'bot: Telegram bot service', 'monitoring: Dashboard services', 'Mix and match profiles'],
+    meta: { Profiles: '3', 'local-llm': 'Ollama', bot: 'Telegram', monitoring: 'Dashboards' }
+  }
+};
+
+// ===== VIEW SWITCHING =====
+document.querySelectorAll('.view-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-' + tab.dataset.view).classList.add('active');
+  });
+});
+
+// ===== COMPONENT HOVER (highlight connections) =====
+const allCards = document.querySelectorAll('.comp-card');
+
+allCards.forEach(card => {
+  card.addEventListener('mouseenter', () => {
+    const id = card.dataset.id;
+    const connections = (card.dataset.connections || '').split(',').filter(Boolean);
+    const related = new Set([id, ...connections]);
+
+    allCards.forEach(c => {
+      if (related.has(c.dataset.id)) {
+        c.classList.add('highlighted');
+        c.classList.remove('dimmed');
+      } else {
+        c.classList.add('dimmed');
+        c.classList.remove('highlighted');
+      }
+    });
+  });
+
+  card.addEventListener('mouseleave', () => {
+    allCards.forEach(c => {
+      c.classList.remove('highlighted', 'dimmed');
+    });
+  });
+});
+
+// ===== COMPONENT CLICK (detail panel) =====
+allCards.forEach(card => {
+  card.addEventListener('click', () => {
+    const data = componentData[card.dataset.id];
+    if (!data) return;
+
+    const metaHtml = Object.entries(data.meta).map(([k, v]) =>
+      `<div class="detail-meta-item"><div class="label">${k}</div><div class="value">${v}</div></div>`
+    ).join('');
+
+    const featuresHtml = data.features.map(f =>
+      `<li>${f}</li>`
+    ).join('');
+
+    document.getElementById('detailContent').innerHTML = `
+      <div class="detail-icon">${data.icon}</div>
+      <div class="detail-name">${data.name}</div>
+      <div class="detail-tech-label">${data.tech}</div>
+      <div class="detail-section">
+        <h4>Description</h4>
+        <p>${data.description}</p>
+      </div>
+      <div class="detail-section">
+        <h4>Key Features</h4>
+        <ul class="detail-list">${featuresHtml}</ul>
+      </div>
+      <div class="detail-section">
+        <h4>Technical Details</h4>
+        <div class="detail-meta">${metaHtml}</div>
+      </div>
+    `;
+    document.getElementById('detailOverlay').classList.add('active');
+  });
+});
+
+// Close detail
+document.getElementById('detailClose').addEventListener('click', () => {
+  document.getElementById('detailOverlay').classList.remove('active');
+});
+document.getElementById('detailOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) {
+    document.getElementById('detailOverlay').classList.remove('active');
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.getElementById('detailOverlay').classList.remove('active');
+});
+</script>
+</body>
+</html>

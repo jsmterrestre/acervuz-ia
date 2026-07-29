@@ -1,0 +1,12 @@
+# Copie pra terraform.tfvars e ajuste:
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region = "sa-east-1"
+
+# Cole o conteúdo do seu ~/.ssh/id_rsa.pub aqui
+ssh_public_key = "ssh-ed25519 AAAA... seu-email@exemplo"
+
+# RECOMENDADO: restringir SSH ao seu IP. Descubra com: curl ifconfig.me
+# ssh_allowed_cidrs = ["SEU.IP.PUBLICO.AQUI/32"]
+
+domain_name = "acervuz.ia.br"

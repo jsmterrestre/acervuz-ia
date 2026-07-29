@@ -1,0 +1,104 @@
+# ============================================
+# acervuz.ia — Caddy (reverse proxy + HTTPS)
+# ============================================
+# Vive em /etc/caddy/Caddyfile na EC2.
+# HTTPS via Let's Encrypt (automático).
+# Basic auth global pra demo ficar fechada.
+#
+# Pra gerar nova senha:
+#   caddy hash-password
+# e substituir o hash em DEMO_PASSWORD_HASH abaixo.
+# ============================================
+
+{
+	email lincoln.araujo.dias@gmail.com
+}
+
+acervuz.ia.br {
+	encode zstd gzip
+
+	# Bloqueia indexação por crawlers (demo não deve aparecer no Google)
+	header /robots.txt Content-Type text/plain
+	respond /robots.txt "User-agent: *
+Disallow: /
+" 200
+
+	# Headers de segurança
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Auth: removida do Caddy. A app tem /login proprio (JWT) e middleware
+	# do Next.js que redireciona rotas privadas pra /login. Basic auth deixa
+	# UX terrivel (popup nativo do browser repetido). Mantemos robots disallow
+	# acima pra evitar indexacao publica.
+
+	# API → backend FastAPI (preserva o prefixo /api porque a API monta as rotas em /api/*)
+	handle /api/* {
+		reverse_proxy localhost:8000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Raiz → /login (Next.js não tem página em /)
+	@root path /
+	redir @root /login 302
+
+	# Tudo o resto → frontend Next.js
+	handle {
+		reverse_proxy localhost:3000
+	}
+
+	log {
+		output file /var/log/caddy/acervuz.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format json
+	}
+}
+
+# ── Segunda instância (cliente: Talentuz) ────
+# Portas 8010/3010 = docker-compose.client.yml (.env.client).
+
+talentuz.acervuz.ia.br {
+	encode zstd gzip
+
+	header /robots.txt Content-Type text/plain
+	respond /robots.txt "User-agent: *
+Disallow: /
+" 200
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy localhost:8010 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	@root path /
+	redir @root /login 302
+
+	handle {
+		reverse_proxy localhost:3010
+	}
+
+	log {
+		output file /var/log/caddy/acervuz-talentuz.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format json
+	}
+}
